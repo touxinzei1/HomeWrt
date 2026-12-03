@@ -1,0 +1,53 @@
+name: HomeWrt Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget curl zstd libelf-dev
+
+      - name: Extract project
+        run: unzip -q HomeWrt-V0.1.zip
+
+      - name: Build firmware
+        working-directory: HomeWrt-V0.1
+        run: bash build.sh base
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HomeWrt-Logs
+          path: |
+            HomeWrt-V0.1/output/**/*.log
+            HomeWrt-V0.1/output/**/*.txt
+          if-no-files-found: ignore
+
+      - name: Upload firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HomeWrt-V0.1
+          path: |
+            HomeWrt-V0.1/output/**/*.img.gz
+            HomeWrt-V0.1/output/**/SHA256SUMS
+            HomeWrt-V0.1/output/**/*.manifest
+          compression-level: 0
+          if-no-files-found: error
